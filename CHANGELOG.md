@@ -10,6 +10,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+## [0.7.0] - 2026-11-29
+
+### Added
+
 - `symworx-signal`: `peer_fit`, `score_event_intervals`, and
   `repair_event_window`. A detected-event window is admitted when it
   spans 180 s and the mean leave-one-out probability is greater than
