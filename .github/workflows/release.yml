@@ -186,8 +186,8 @@ jobs:
             -p symworx-gpu \
             -p symworx-io \
             -p symworx-stats \
-            -p symworx-signal \
             -p symworx-dynamics \
+            -p symworx-signal \
             -p symworx-backend \
             -p symworx-embed \
             -p symworx-loadsym-db \
@@ -244,8 +244,8 @@ jobs:
             -p symworx-gpu
             -p symworx-io
             -p symworx-stats
-            -p symworx-signal
             -p symworx-dynamics
+            -p symworx-signal
             -p symworx-backend
             -p symworx-embed
             -p symworx-loadsym-db
@@ -385,9 +385,10 @@ jobs:
           publish_one symworx-math
           publish_one symworx-io
           publish_one symworx-stats
-          publish_one symworx-signal
           publish_one symworx-gpu
+          publish_one symworx-npu
           publish_one symworx-dynamics
+          publish_one symworx-signal
           publish_one symworx-backend
           publish_one symworx-embed
           publish_one symworx-loadsym-db

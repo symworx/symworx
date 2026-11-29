@@ -174,12 +174,17 @@ Low-level crates must be published before crates that depend on them:
 
 1. `symworx-error`
 2. `symworx-math`
-3. `symworx-io`, `symworx-stats`, `symworx-signal`, `symworx-gpu`,
-   `symworx-dynamics`, `symworx-backend`, `symworx-embed`,
-   `symworx-loadsym-db`, `symworx-dbsym`, `symworx-dbsym-tui`
-4. Grouping crates: `symworx-core`, `symworx-biosym`,
+3. `symworx-io` (depends on `symworx-error`), `symworx-stats` (depends
+   on `symworx-math`)
+4. `symworx-gpu`, `symworx-npu` (no workspace dependencies)
+5. `symworx-dynamics` (depends on `symworx-math`, `symworx-stats`, and
+   optional `symworx-gpu`), then `symworx-signal` (depends on
+   `symworx-dynamics` and `symworx-stats`)
+6. `symworx-backend`, `symworx-embed`, `symworx-loadsym-db`,
+   `symworx-dbsym`, `symworx-dbsym-tui`
+7. Grouping crates: `symworx-core`, `symworx-biosym`,
    `symworx-loadsym`, `symworx-spatialsym`, `symworx-tui`
-5. Python packages (via the corresponding `pyproject-*.toml` files):
+8. Python packages (via the corresponding `pyproject-*.toml` files):
    `symworx-biosym`, `symworx-loadsym`, `symworx-spatialsym`,
    `symworx-core`
 

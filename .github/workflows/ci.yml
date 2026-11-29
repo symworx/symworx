@@ -45,8 +45,8 @@ jobs:
             -p symworx-gpu \
             -p symworx-io \
             -p symworx-stats \
-            -p symworx-signal \
             -p symworx-dynamics \
+            -p symworx-signal \
             -p symworx-backend \
             -p symworx-embed \
             -p symworx-loadsym-db \
@@ -128,8 +128,8 @@ jobs:
             -p symworx-gpu
             -p symworx-io
             -p symworx-stats
-            -p symworx-signal
             -p symworx-dynamics
+            -p symworx-signal
             -p symworx-backend
             -p symworx-embed
             -p symworx-loadsym-db
