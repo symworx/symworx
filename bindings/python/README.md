@@ -36,6 +36,23 @@ Optional IMAP helpers need OpenSSL and:
 maturin develop --manifest-path bindings/python/Cargo.toml --features email
 ```
 
+## Dynamics (`symworx.core.dynamics`)
+
+`dfa` is detrended fluctuation analysis of one measured series. The
+default config is order 1, with α1 on boxes 4-16 and α2 on 16-64. α2
+is omitted until the series has 256 samples, unless `always_alpha2`
+is set and the long boxes fit. A bad series or window raises
+`ValueError`.
+
+```python
+from symworx.core import dynamics as dyn
+
+result = dyn.dfa(series)
+alpha1 = result.alphas[0].alpha
+```
+
+Tests: `pytest bindings/python/tests/test_core_dfa.py -q`
+
 ## Statistics / classical ML (`symworx.core.statistics`)
 
 Rust `symworx-stats` surface exposed for 0.1 (in addition to basic mean/corr/l1/l2/HRV).

@@ -10,6 +10,7 @@ SymWorx.  This is a sub-crate to the
 |:-------|:--------|
 | `embedding` | Delay coordinates (`edim`), false nearest neighbors (`fnn`) |
 | `entropy` | Sample entropy, multiscale entropy, histogram AMI / cross-AMI, discrete transfer entropy |
+| `dfa` | Detrended fluctuation analysis (default `α1` on 4–16, `α2` on 16–64; `α2` needs 256 samples unless `always_alpha2`). `dfa_on_device` (`gpu` / `hip`) computes order-1 `F(n)` on HIP and fits the slope on the CPU. |
 | `rqa` | Recurrence plots, RQA / cRQA metrics |
 | `phase` | Relative phase, Kuramoto *R*, cluster-phase (Richardson et al. 2012); input is pre-extracted phases |
 | `dmd` | Dynamic Mode Decomposition (exact / SVD-based) |
@@ -17,6 +18,24 @@ SymWorx.  This is a sub-crate to the
 | `sindy` | Sparse identification of nonlinear dynamics (STLS) |
 | `sindyc` | SINDYc — SINDy with control (`Θ(x,u)`) |
 | `control` | Discrete LTI plants, state feedback, PID |
+
+## Detrended fluctuation analysis
+
+`dfa` integrates the measured series (RR intervals, stride intervals),
+removes a polynomial in each box, and fits one slope per scale window.
+The default is order 1, with α1 on boxes 4–16 and α2 on 16–64. α2 is
+absent unless the series holds 256 samples, or `always_alpha2` is set
+and the long boxes fit.
+
+```rust
+use symworx_dynamics::{dfa, DfaConfig};
+
+let result = dfa(&series, &DfaConfig::default())?;
+let alpha1 = result.alphas[0].as_ref().map(|fit| fit.alpha);
+```
+
+No TUI binding. Python: `symworx.core.dynamics.dfa`, `DfaConfig`,
+`DfaResult`, and `DfaFit`. A bad series or window raises `ValueError`.
 
 ## Transfer entropy
 
