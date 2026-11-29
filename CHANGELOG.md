@@ -37,6 +37,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   hump per stride. Analytic centers are `stride_peaks`. Python:
   `symworx.biosym.generate_gait_timeseries` and
   `GaitTimeSeries.stride_peaks`.
+- `symworx-dynamics`: detrended fluctuation analysis (`dfa`). Default
+  windows are boxes 4-16 and 16-64. The second window needs 256
+  samples unless `always_alpha2` is set. Python:
+  `symworx.core.dynamics.dfa`, `DfaConfig`, `DfaResult`, and `DfaFit`.
+- `symworx-npu`: the same DFA estimator as a scalar `no_std` copy.
+  `ln` and `sqrt` go through `libm`.
+- `symworx-gpu`: order-1 fluctuation `F(n)` in `kernels/dfa.hip`.
+  `dfa_on_device` fits the log-log slope on the CPU.
 
 ### Changed 
 

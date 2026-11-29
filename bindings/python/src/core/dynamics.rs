@@ -11,12 +11,17 @@ use symworx_core::dynamics::{
     DEFAULT_AMI_BINS,
     DEFAULT_LMIN,
     DEFAULT_VMIN,
+    DfaConfig,
+    DfaError,
+    DfaFit,
+    DfaResult,
     RecurrencePlot,
     RqaResult,
     TeConfig,
     ami,
     cross_ami,
     crqa,
+    dfa,
     edim,
     first_local_minimum,
     fnn,
@@ -441,6 +446,194 @@ pub fn py_transfer_entropy_discrete_conditional(
 }
 
 // ================================================
+// Detrended fluctuation analysis
+// ================================================
+
+/// Polynomial order and one scale window per scaling exponent.
+///
+/// An empty `alpha_scales` selects boxes `4..=16`, then `16..=64`.
+/// Later windows are kept only when `longest box * min_repeats` fits.
+/// The default of 4 repeats keeps α2 only for a series of at least 256
+/// samples. `always_alpha2` keeps the second window whenever its boxes fit.
+#[pyclass(name = "DfaConfig")]
+#[derive(Clone, Debug)]
+pub struct PyDfaConfig {
+    /// Detrending polynomial order. `1` removes a line in each box.
+    #[pyo3(get, set)]
+    pub order: usize,
+    /// One box-length list per exponent. Empty selects the built-in windows.
+    #[pyo3(get, set)]
+    pub alpha_scales: Vec<Vec<usize>>,
+    /// Later windows need this many copies of their longest box in the series.
+    #[pyo3(get, set)]
+    pub min_repeats: usize,
+    /// Keep the second window whenever its boxes fit.
+    #[pyo3(get, set)]
+    pub always_alpha2: bool,
+}
+
+#[pymethods]
+impl PyDfaConfig {
+    #[new]
+    #[pyo3(signature = (order = 1, alpha_scales = None, min_repeats = 4, always_alpha2 = false))]
+    fn new(order: usize, alpha_scales: Option<Vec<Vec<usize>>>, min_repeats: usize, always_alpha2: bool) -> Self {
+        let defaults = DfaConfig::default();
+        Self {
+            order,
+            alpha_scales: alpha_scales.unwrap_or(defaults.alpha_scales),
+            min_repeats,
+            always_alpha2,
+        }
+    }
+
+    fn __repr__(&self) -> String {
+        format!(
+            "DfaConfig(order={}, min_repeats={}, always_alpha2={}, windows={})",
+            self.order,
+            self.min_repeats,
+            self.always_alpha2,
+            self.alpha_scales.len()
+        )
+    }
+}
+
+impl From<&PyDfaConfig> for DfaConfig {
+    fn from(cfg: &PyDfaConfig) -> Self {
+        Self {
+            order: cfg.order,
+            alpha_scales: cfg.alpha_scales.clone(),
+            min_repeats: cfg.min_repeats,
+            always_alpha2: cfg.always_alpha2,
+        }
+    }
+}
+
+/// One log-log fit, `ln F ≈ intercept + alpha * ln n`.
+#[pyclass(name = "DfaFit")]
+#[derive(Clone, Debug)]
+pub struct PyDfaFit {
+    /// Box lengths that entered this fit, sorted and unique.
+    #[pyo3(get)]
+    pub scales: Vec<usize>,
+    /// Slope of `ln F(n)` against `ln n`.
+    #[pyo3(get)]
+    pub alpha: f64,
+    /// Natural-log intercept (`ln F` at `n = 1`).
+    #[pyo3(get)]
+    pub intercept: f64,
+}
+
+#[pymethods]
+impl PyDfaFit {
+    fn __repr__(&self) -> String {
+        format!("DfaFit(alpha={:.4}, n_scales={})", self.alpha, self.scales.len())
+    }
+
+    /// Return a plain Python dict.
+    fn to_dict(&self, py: Python<'_>) -> PyResult<PyObject> {
+        let dict = pyo3::types::PyDict::new(py);
+        dict.set_item("scales", self.scales.clone())?;
+        dict.set_item("alpha", self.alpha)?;
+        dict.set_item("intercept", self.intercept)?;
+        Ok(dict.into())
+    }
+}
+
+impl From<DfaFit> for PyDfaFit {
+    fn from(fit: DfaFit) -> Self {
+        Self {
+            scales: fit.scales,
+            alpha: fit.alpha,
+            intercept: fit.intercept,
+        }
+    }
+}
+
+/// Fluctuation curve and one scaling fit per requested window.
+#[pyclass(name = "DfaResult")]
+#[derive(Clone, Debug)]
+pub struct PyDfaResult {
+    /// Box lengths at which `F(n)` was computed, sorted and unique.
+    #[pyo3(get)]
+    pub scales: Vec<usize>,
+    /// Root-mean-square fluctuation `F(n)`, aligned with `scales`.
+    #[pyo3(get)]
+    pub fluctuation: Vec<f64>,
+    /// Fits aligned with the resolved windows. A later entry is `None`
+    /// when that window does not fit.
+    #[pyo3(get)]
+    pub alphas: Vec<Option<PyDfaFit>>,
+}
+
+#[pymethods]
+impl PyDfaResult {
+    fn __repr__(&self) -> String {
+        let shown: Vec<String> = self
+            .alphas
+            .iter()
+            .map(|fit| match fit {
+                Some(fit) => format!("{:.4}", fit.alpha),
+                None => "None".to_string(),
+            })
+            .collect();
+        format!("DfaResult(alphas=[{}])", shown.join(", "))
+    }
+
+    /// Return a plain Python dict. Absent windows are `None`.
+    fn to_dict(&self, py: Python<'_>) -> PyResult<PyObject> {
+        let dict = pyo3::types::PyDict::new(py);
+        dict.set_item("scales", self.scales.clone())?;
+        dict.set_item("fluctuation", self.fluctuation.clone())?;
+        let alphas = pyo3::types::PyList::empty(py);
+        for fit in &self.alphas {
+            match fit {
+                Some(fit) => alphas.append(fit.to_dict(py)?)?,
+                None => alphas.append(py.None())?,
+            }
+        }
+        dict.set_item("alphas", alphas)?;
+        Ok(dict.into())
+    }
+}
+
+impl From<DfaResult> for PyDfaResult {
+    fn from(result: DfaResult) -> Self {
+        Self {
+            scales: result.scales,
+            fluctuation: result.fluctuation,
+            alphas: result.alphas.into_iter().map(|fit| fit.map(PyDfaFit::from)).collect(),
+        }
+    }
+}
+
+fn dfa_value_error(err: DfaError) -> PyErr {
+    let msg = match err {
+        DfaError::Empty => "series is empty",
+        DfaError::NonFinite => "series has a non-finite sample",
+        DfaError::InvalidOrder => "polynomial order was zero",
+        DfaError::InvalidScale => "scale does not fit the series",
+        DfaError::TooFewScales => "a window needs at least two scales",
+        DfaError::LengthMismatch => "scales and fluctuation differ in length",
+        DfaError::NonPositiveFluctuation => "fluctuation is not positive",
+        DfaError::SingularFit => "log-log fit is singular",
+    };
+    pyo3::exceptions::PyValueError::new_err(msg)
+}
+
+/// Detrended fluctuation analysis of one measured series.
+///
+/// Pass RR intervals or stride intervals, not a profile. The default
+/// config reports α1 on boxes 4–16 and α2 on 16–64. α2 is `None` until
+/// the series holds 256 samples, unless `always_alpha2` is set and the
+/// long boxes fit. A bad series or window raises `ValueError`.
+#[pyfunction(name = "dfa")]
+#[pyo3(signature = (series, config = None))]
+pub fn py_dfa(series: Vec<f64>, config: Option<&PyDfaConfig>) -> PyResult<PyDfaResult> {
+    let cfg = config.map(DfaConfig::from).unwrap_or_else(DfaConfig::default);
+    dfa(&series, &cfg).map(PyDfaResult::from).map_err(dfa_value_error)
+}
+
+// ================================================
 // Python register
 // ================================================
 
@@ -474,6 +667,12 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(py_transfer_entropy_discrete, m)?)?;
     m.add_function(wrap_pyfunction!(py_transfer_entropy_discrete_mv, m)?)?;
     m.add_function(wrap_pyfunction!(py_transfer_entropy_discrete_conditional, m)?)?;
+
+    // Detrended fluctuation analysis
+    m.add_class::<PyDfaConfig>()?;
+    m.add_class::<PyDfaFit>()?;
+    m.add_class::<PyDfaResult>()?;
+    m.add_function(wrap_pyfunction!(py_dfa, m)?)?;
 
     // Useful constants so Python users can match Rust defaults
     m.add("DEFAULT_LMIN", DEFAULT_LMIN)?;

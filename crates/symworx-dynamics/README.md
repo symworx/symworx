@@ -19,6 +19,24 @@ SymWorx.  This is a sub-crate to the
 | `sindyc` | SINDYc — SINDy with control (`Θ(x,u)`) |
 | `control` | Discrete LTI plants, state feedback, PID |
 
+## Detrended fluctuation analysis
+
+`dfa` integrates the measured series (RR intervals, stride intervals),
+removes a polynomial in each box, and fits one slope per scale window.
+The default is order 1, with α1 on boxes 4–16 and α2 on 16–64. α2 is
+absent unless the series holds 256 samples, or `always_alpha2` is set
+and the long boxes fit.
+
+```rust
+use symworx_dynamics::{dfa, DfaConfig};
+
+let result = dfa(&series, &DfaConfig::default())?;
+let alpha1 = result.alphas[0].as_ref().map(|fit| fit.alpha);
+```
+
+No TUI binding. Python: `symworx.core.dynamics.dfa`, `DfaConfig`,
+`DfaResult`, and `DfaFit`. A bad series or window raises `ValueError`.
+
 ## Transfer entropy
 
 Discrete (histogram) Schreiber TE. Entropy in nats. Not a kNN /
