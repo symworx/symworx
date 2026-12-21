@@ -12,10 +12,12 @@
 #   - tags v*
 #   - workflow_dispatch (checks only, unless publish_image is set)
 #
-# Publish (crates.io, GHCR symview image, GitHub Release) runs only on tags
-# v*, after validation succeeds. workflow_dispatch with publish_image rebuilds
-# the image for the workspace version when that crate is already on crates.io.
-# PyPI is paused. Create tags manually on worx.
+# Publish (crates.io, GHCR symview image, GitHub Release, PyPI) runs only
+# on tags v*, after validation succeeds. workflow_dispatch with
+# publish_image rebuilds the image for the workspace version when that
+# crate is already on crates.io. PyPI project `symworx` starts at v0.8.0
+# (workflow filename release.yml, environment pypi). Earlier tags are
+# not on PyPI. Create tags manually on worx.
 
 name: Release
 
@@ -344,7 +346,7 @@ jobs:
           test "${{ needs.rust-checks.result }}" = "success"
           test "${{ needs.python-bindings.result }}" = "success"
           echo "All release validation jobs passed for v${{ needs.release-meta.outputs.version }}"
-          echo "On tag pushes: publish-crates, then publish-image, plus github-release (PyPI paused)."
+          echo "On tag pushes: publish-crates, then publish-image, plus github-release and publish-python (PyPI from v0.8.0)."
 
   # ===========================================================================
   # Publish — only on tags v* after validation succeeds
@@ -353,7 +355,9 @@ jobs:
   #   - GitHub Environment `crates-io` with secret CARGO_REGISTRY_TOKEN
   #   - packages: write on GITHUB_TOKEN for ghcr.io/symworx/symview
   #   - permissions for softprops/action-gh-release on the default GITHUB_TOKEN
-  #   - (paused) Environment `pypi` + trusted publisher when re-enabling publish-python
+  #   - GitHub Environment `pypi` (trusted publisher, no API token):
+  #     PyPI project symworx, workflow filename release.yml, environment pypi.
+  #     First upload is 0.8.0. Anything older is not on PyPI.
   # ===========================================================================
 
   publish-crates:
@@ -495,8 +499,10 @@ jobs:
             -c 'command -v symview'
 
   # ---------------------------------------------------------------------------
-  # PyPI publish — PAUSED. Validation still builds a wheel smoke artifact
-  # in `python-bindings` (no upload).
+  # PyPI publish — unified `symworx` wheel. First release is 0.8.0.
+  # Tags before v0.8.0 did not upload. Trusted publisher: workflow file
+  # release.yml, GitHub Environment `pypi`. Wheel smoke in
+  # `python-bindings` still does not upload.
   # ---------------------------------------------------------------------------
   publish-python:
     name: Publish PyPI

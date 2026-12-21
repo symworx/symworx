@@ -160,10 +160,11 @@ Single shared version across the workspace. Feature work lands on
      [`.github/workflows/release.yml`](.github/workflows/release.yml):
      full validation, then **publish** to crates.io, push
      `ghcr.io/symworx/symview:<version>` (`:latest` on a final
-     release), and create a **GitHub Release** page (only on `v*` tags
-     after validation succeeds). The image job waits until
-     `symworx-tui` is on crates.io. **PyPI is paused** until
-     `publish-python` is re-enabled.
+     release), publish the `symworx` wheel to PyPI, and create a
+     **GitHub Release** page (only on `v*` tags after validation
+     succeeds). The image job waits until `symworx-tui` is on
+     crates.io. PyPI starts at **0.8.0**. Tags before `v0.8.0` did
+     not upload a wheel.
 
 Pre-releases (`0.2.0-rc.1`) are tags on `worx` (GitHub
 pre-release). There is no `stage` soak branch.
@@ -184,9 +185,12 @@ Low-level crates must be published before crates that depend on them:
    `symworx-dbsym`, `symworx-dbsym-tui`
 7. Grouping crates: `symworx-core`, `symworx-biosym`,
    `symworx-loadsym`, `symworx-spatialsym`, `symworx-tui`
-8. Python packages (via the corresponding `pyproject-*.toml` files):
-   `symworx-biosym`, `symworx-loadsym`, `symworx-spatialsym`,
-   `symworx-core`
+8. Python package `symworx` (one wheel from
+   `bindings/python/pyproject.toml`, built with
+   `bindings/python/Cargo.toml`). `publish-python` uses trusted
+   publishing on the same `v*` tag. It does not publish the optional
+   `pyproject-*.toml` split files. The first PyPI release is
+   **0.8.0**. Anything older than 0.8.0 is not on PyPI.
 
 The `symview` binary (from `symworx-tui`) can be installed with `cargo
 install symworx-tui --bin symview` or distributed separately. The same
@@ -231,7 +235,8 @@ run -p symworx-dbsym-tui --bin symdb-view`.
     - GHCR `ghcr.io/symworx/symview:<version>` after `symworx-tui` is
       on crates.io (`:latest` for a final release).
     - GitHub Release
-    - **PyPI paused:**
+    - PyPI project `symworx`, from **0.8.0** (see
+      [Python Package Publishing](#python-package-publishing))
 
 ### Native / Heavy Dependencies
 
@@ -247,8 +252,29 @@ via `ndarray-linalg` for the `linalg` feature in `symworx-stats` and
 
 ### Python Package Publishing
 
-**Paused** in CI until a more stable build is ready. Validation still
-runs `maturin develop` / wheel smoke.
+`publish-python` in
+[`.github/workflows/release.yml`](.github/workflows/release.yml)
+uploads the unified `symworx` wheel on a `v*` tag after validation.
+The first version on PyPI is **0.8.0**. Releases below 0.8.0
+(through `v0.7.1`) are crates.io, GHCR, and GitHub Releases only.
+
+Trusted publisher on the PyPI project `symworx` (OIDC; the job does
+not use a PyPI token):
+
+| Field | Value |
+|:------|:------|
+| Owner | `symworx` |
+| Repository name | `symworx` |
+| Workflow name | `release.yml` |
+| Environment name | `pypi` |
+
+The workflow filename is `release.yml`. PyPI matches that file, not
+the workflow's display name (`name: Release`) and not a generic
+`workflow.yml`. The GitHub Environment name must be `pypi`, the same
+`environment:` on the job.
+
+Validation still builds a wheel smoke artifact and does not upload it.
+`workflow_dispatch` does not publish to PyPI.
 
 ## Other Notes
 

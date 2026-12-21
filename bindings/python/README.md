@@ -20,6 +20,17 @@ from symworx import biosym, loadsym, core
 
 The private extension is `symworx._lib` (attribute access from package code only).
 
+## Install
+
+From **0.8.0**:
+
+```bash
+pip install symworx
+```
+
+Versions before 0.8.0 are not on PyPI. Build this checkout with the
+steps below.
+
 ## Develop & test
 
 From the **workspace root**:
