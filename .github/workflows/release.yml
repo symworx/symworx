@@ -503,6 +503,11 @@ jobs:
   # Tags before v0.8.0 did not upload. Trusted publisher: workflow file
   # release.yml, GitHub Environment `pypi`. Wheel smoke in
   # `python-bindings` still does not upload.
+  #
+  # The wheel is built inside the manylinux image. `auto` is
+  # quay.io/pypa/manylinux2014_x86_64; packages installed on the runner
+  # are not in that container. Pin 2_28 and install gfortran there so the
+  # workspace `openblas` feature compiles in the image that tags the wheel.
   # ---------------------------------------------------------------------------
   publish-python:
     name: Publish PyPI
@@ -515,23 +520,14 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Install system OpenBLAS + Fortran
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            gfortran pkg-config libopenblas-dev
-      - name: Prefer system OpenBLAS (skip source compile)
-        run: sed -i 's/features = \["openblas"\]/features = ["openblas-system"]/' Cargo.toml
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
       - name: Build and publish symworx wheel (trusted publishing)
         uses: PyO3/maturin-action@v1
         with:
           command: publish
-          args: --manifest-path bindings/python/Cargo.toml --skip-existing
-          manylinux: auto
+          manylinux: "2_28"
+          args: --manifest-path bindings/python/Cargo.toml -i python3.12 --skip-existing --compatibility pypi
+          before-script-linux: |
+            yum install -y gcc-gfortran
 
   github-release:
     name: GitHub Release
