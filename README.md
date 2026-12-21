@@ -73,6 +73,9 @@ v4, multi-source ingest):
 
 ### Python (education / data science)
 
+From **0.8.0**, `pip install symworx`. Versions before 0.8.0 are not
+on PyPI. To build this checkout:
+
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install "maturin>=1.5,<2.0" pytest
